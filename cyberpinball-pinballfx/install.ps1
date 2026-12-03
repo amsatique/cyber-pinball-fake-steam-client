@@ -229,6 +229,14 @@ if ($Uninstall) {
   Finish 0
 }
 
+# .env non rempli : arret avant toute modification (sinon chaque jeu deja installe serait retire)
+if (-not ($Games | Where-Object { $cfg[$_.Key] })) {
+  Log "!! Aucun dossier de jeu renseigne dans $envFile : rien n'est modifie."
+  Log "   Renseigner au moins une cle : $(($Games | ForEach-Object { $_.Key }) -join ', ')"
+  Log "   (pour tout retirer : .\install.ps1 -Uninstall)"
+  Finish 1
+}
+
 # 1. Jeux
 New-Item -ItemType Directory -Path $common -Force | Out-Null
 $installed = @()
