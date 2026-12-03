@@ -49,9 +49,22 @@ pointe déjà ailleurs.
 
 | Jeu | appid | Commande lancée par Cyber Pinball | Fenêtre attendue |
 |---|---|---|---|
-| Pinball FX | 2328760 | `-applaunch 2328760 -Table <n> -GameMode Classic` | `PinballFX` |
-| Pinball FX Midnight | 2337640 | `-applaunch 2337640 -Table <n> -GameMode Classic` | `Pinball FX Midnight` / `Pinball M` |
+| Pinball FX | 2328760 | `-applaunch 2328760 -Table <n> -GameMode <mode>` | `PinballFX` |
+| Pinball FX Midnight | 2337640 | `-applaunch 2337640 -Table <n> -GameMode <mode>` | `Pinball FX Midnight` / `Pinball M` |
 | Pinball FX3 | 442120 | `-applaunch 442120 [-class] -table_<fichier>` | `Pinball FX Classic` / `Pinball FX3` |
+
+Modes (`<mode>`), choisis dans Cyber Pinball après « Jouer » :
+
+- **Pinball FX** :
+  - `Classic` (par défaut) ;
+  - `Pro`, sur les tables Williams seulement ;
+  - `Practice` ;
+  - `Hotseat_2` à `Hotseat_4`, pour 2 à 4 joueurs ;
+  - `Challenge_BallLimited`, `Challenge_TimeLimited`, `Challenge_DistanceLimited`, `Challenge_FlipLimited`.
+- **Pinball FX Midnight** : `Classic` et `Hotseat_2` à `Hotseat_4`.
+- **Pinball FX3** : pas de mode. `-class` joue les tables Williams et Bally dans leur mode classique.
+
+Le faux `steam.exe` transmet les arguments tels quels : tous les modes passent.
 
 Source : `packages/core/src/steam.ts`, `pinballfx.ts`, `pinballfx-midnight.ts` et `pinballfx3.ts`
 de Cyber Pinball, au commit `c604266`.
