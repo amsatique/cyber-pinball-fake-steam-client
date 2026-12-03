@@ -82,3 +82,7 @@ de Cyber Pinball, au commit `c604266`.
   - le lancement direct d'une table demande que le mode borne ait été activé une fois dans le jeu ;
   - si un dossier FX3 a été choisi à la main dans Cyber Pinball, il passe avant Steam. Faire
     « Oublier ce dossier » pour utiliser le faux Steam.
+
+## Licence
+
+[Apache 2.0](LICENSE).
