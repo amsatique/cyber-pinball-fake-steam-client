@@ -9,15 +9,13 @@
 #   - appmanifest_<appid>.acf, et fake-steam-<appid>.txt (exe a lancer) quand l'exe est connu ;
 # puis libraryfolders.vdf, un faux steam.exe (compile ici) et SteamPath / SteamExe dans HKCU.
 # Un jeu retire de .env est retire du faux Steam au lancement suivant.
-# Supprime aussi l'ancien manifest Epic (fake-pinballfx.item) : Pinball FX passe desormais par Steam.
-# Pas besoin des droits administrateur (sauf pour supprimer l'ancien manifest Epic : demande a part).
+# Pas besoin des droits administrateur.
 # Usage   : powershell -ExecutionPolicy Bypass -File .\install.ps1
 # Retrait : powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
 #   (supprime les jonctions sans toucher aux jeux, les fichiers du faux Steam et les cles HKCU)
 param([switch]$Uninstall)
 
 $RegKey   = 'HKCU:\Software\Valve\Steam'
-$EpicItem = Join-Path $env:ProgramData 'Epic\EpicGamesLauncher\Data\Manifests\fake-pinballfx.item'
 # Exes : exe a lancer (premier present) ; vide = choix du faux steam.exe (.exe a la racine, sinon *-Shipping.exe)
 # Need : chemins exiges dans le dossier du jeu ; Test : arguments du test manuel
 $Games = @(
@@ -192,21 +190,6 @@ function Remove-Game($g) {
   }
 }
 
-# Ancien manifest Epic d'install.ps1 v1 : cree en admin, donc supprime en admin si besoin
-function Remove-EpicItem {
-  if (-not (Test-Path $EpicItem)) { return }
-  try {
-    Remove-Item $EpicItem -Force -ErrorAction Stop
-  } catch {
-    Log "Droits admin demandes pour supprimer l'ancien manifest Epic..."
-    try {
-      Start-Process powershell -Verb RunAs -Wait -ArgumentList @('-NoProfile', '-Command', "Remove-Item -LiteralPath '$EpicItem' -Force")
-    } catch { }
-  }
-  if (Test-Path $EpicItem) { Log "!! Toujours present (a supprimer a la main) : $EpicItem" }
-  else { Log "Supprime : $EpicItem (ancien manifest Epic)" }
-}
-
 if ($Uninstall) {
   foreach ($g in $Games) { Log "--- $($g.Name) ---"; Remove-Game $g }
   Log "--- Faux Steam ---"
@@ -225,7 +208,6 @@ if ($Uninstall) {
     if ((Test-Path $d) -and -not (Get-ChildItem $d -Force | Select-Object -First 1)) { Remove-Item $d -Force; Log "Supprime : $d" }
     elseif (Test-Path $d) { Log "Conserve : $d (non vide)" }
   }
-  Remove-EpicItem
   Finish 0
 }
 
@@ -307,7 +289,6 @@ try {
 } catch {
   Log ("!! Echec : {0}" -f $_.Exception.Message); Finish 1
 }
-Remove-EpicItem
 Log ""
 
 # 3. Verification, comme Cyber Pinball
