@@ -12,7 +12,7 @@ Steam minimal qui fait trouver et lancer ces jeux quand ils sont simplement pos�
    | Clé | Jeu | Le dossier doit contenir |
    |---|---|---|
    | `PINBALLFX_DIR` | Pinball FX | `PinballFX.exe` |
-   | `PINBALLFX_MIDNIGHT_DIR` | Pinball FX Midnight | `PinballM\Binaries\Win64\PinballM-Win64-Shipping.exe` |
+   | `PINBALLFX_MIDNIGHT_DIR` | Pinball FX Midnight | `PinballM.exe` et `PinballM\Binaries\Win64\PinballM-Win64-Shipping.exe` |
    | `PINBALLFX3_DIR` | Pinball FX3 | `Pinball FX Classic.exe` (ou `Pinball FX3.exe`) et `data\steam` |
 
    Chaque clé est optionnelle. `FAKE_STEAM_DIR` change le dossier du faux Steam, `C:\FakeSteam` par

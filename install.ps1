@@ -6,7 +6,7 @@
 # et lance : steam.exe -applaunch <appid> <arguments de la table>.
 # Ce script cree dans FAKE_STEAM_DIR (defaut C:\FakeSteam), pour chaque jeu renseigne dans .env :
 #   - une jonction steamapps\common\<installdir> -> dossier du jeu (le jeu n'est ni copie ni modifie) ;
-#   - appmanifest_<appid>.acf, et fake-steam-<appid>.txt (exe a lancer) quand l'exe est connu ;
+#   - appmanifest_<appid>.acf, et fake-steam-<appid>.txt (exe que le faux steam.exe lance) ;
 # puis libraryfolders.vdf, un faux steam.exe (compile ici) et SteamPath / SteamExe dans HKCU.
 # Un jeu retire de .env, ou dont le dossier n'est pas valide, est retire du faux Steam (jamais son contenu).
 # Pas besoin des droits administrateur.
@@ -16,13 +16,13 @@
 param([switch]$Uninstall)
 
 $RegKey   = 'HKCU:\Software\Valve\Steam'
-# Exes : exe a lancer (premier present) ; vide = choix du faux steam.exe (.exe a la racine, sinon *-Shipping.exe)
+# Exes : exe a lancer, relatif au dossier du jeu (le premier present)
 # Need : chemins exiges dans le dossier du jeu ; Test : arguments du test manuel
 $Games = @(
   [pscustomobject]@{ Key = 'PINBALLFX_DIR'; AppId = '2328760'; Name = 'Pinball FX'; InstallDir = 'Pinball FX'
     Exes = @('PinballFX.exe'); Need = @(); Test = '-Table 156 -GameMode Classic' },
   [pscustomobject]@{ Key = 'PINBALLFX_MIDNIGHT_DIR'; AppId = '2337640'; Name = 'Pinball FX Midnight'; InstallDir = 'Pinball FX Midnight'
-    Exes = @(); Need = @('PinballM\Binaries\Win64\PinballM-Win64-Shipping.exe'); Test = '-Table 174 -GameMode Classic' },
+    Exes = @('PinballM.exe'); Need = @('PinballM\Binaries\Win64\PinballM-Win64-Shipping.exe'); Test = '-Table 174 -GameMode Classic' },
   [pscustomobject]@{ Key = 'PINBALLFX3_DIR'; AppId = '442120'; Name = 'Pinball FX3'; InstallDir = 'Pinball FX3'
     Exes = @('Pinball FX Classic.exe', 'Pinball FX3.exe'); Need = @('data\steam'); Test = '-class -table_WMS_Fish_Tales' }
 )
@@ -40,12 +40,10 @@ function WriteText($path, $text) { [IO.File]::WriteAllText($path, $text, $utf8No
 # Source du faux steam.exe (C# 5, compile par Add-Type : pas de Linq ni d'interpolation)
 $fakeSteamSrc = @'
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Text;
-using System.Text.RegularExpressions;
 
 [assembly: AssemblyProduct("fake-steam")]
 [assembly: AssemblyTitle("fake-steam")]
@@ -70,44 +68,14 @@ public static class FakeSteam
         return "\"" + a.Replace("\"", "\\\"") + "\"";
     }
 
-    static bool IsTool(string file)
-    {
-        string n = Path.GetFileName(file).ToLowerInvariant();
-        return n.Contains("crash") || n.Contains("unins") || n.Contains("redist") || n.Contains("setup");
-    }
-
-    // Exe du jeu : fake-steam-<appid>.txt (ecrit par install.ps1), sinon manifest -> installdir ->
-    // .exe a la racine (comme Steam), sinon *-Win64-Shipping.exe
+    // Exe du jeu : chemin ecrit par install.ps1 dans fake-steam-<appid>.txt
     static string FindExe(string appId)
     {
         string ov = Path.Combine(Root, "fake-steam-" + appId + ".txt");
-        if (File.Exists(ov))
-        {
-            string p = File.ReadAllText(ov).Trim();
-            if (File.Exists(p)) return p;
-            Log("!! " + ov + " : " + p + " absent");
-        }
-        List<string> libs = new List<string>();
-        libs.Add(Root);
-        string vdf = Path.Combine(Root, @"steamapps\libraryfolders.vdf");
-        if (File.Exists(vdf))
-            foreach (Match m in Regex.Matches(File.ReadAllText(vdf), "\"path\"\\s+\"([^\"]+)\""))
-                libs.Add(m.Groups[1].Value.Replace(@"\\", @"\"));
-        foreach (string lib in libs)
-        {
-            string acf = Path.Combine(lib, @"steamapps\appmanifest_" + appId + ".acf");
-            if (!File.Exists(acf)) continue;
-            Match d = Regex.Match(File.ReadAllText(acf), "\"installdir\"\\s+\"([^\"]+)\"");
-            if (!d.Success) continue;
-            string dir = Path.Combine(lib, @"steamapps\common\" + d.Groups[1].Value);
-            Log("dossier du jeu : " + dir);
-            if (!Directory.Exists(dir)) { Log("!! dossier absent"); continue; }
-            foreach (string f in Directory.GetFiles(dir, "*.exe"))
-                if (!IsTool(f)) return f;
-            foreach (string f in Directory.GetFiles(dir, "*-Win64-Shipping.exe", SearchOption.AllDirectories))
-                return f;
-            Log("!! aucun .exe dans " + dir);
-        }
+        if (!File.Exists(ov)) { Log("!! " + ov + " absent : jeu non installe par install.ps1"); return null; }
+        string p = File.ReadAllText(ov).Trim();
+        if (File.Exists(p)) return p;
+        Log("!! " + ov + " : " + p + " absent");
         return null;
     }
 
@@ -234,7 +202,7 @@ foreach ($g in $Games) {
     foreach ($n in $g.Need) { if (-not (Test-Path (Join-Path $dir $n))) { $err = "absent : $(Join-Path $dir $n) (exige par Cyber Pinball)"; break } }
   }
   $exe = $null
-  if (-not $err -and $g.Exes.Count) {
+  if (-not $err) {
     $exe = $g.Exes | Where-Object { Test-Path (Join-Path $dir $_) -PathType Leaf } | Select-Object -First 1
     if (-not $exe) { $err = "aucun de ces exe dans le dossier : $($g.Exes -join ', ')" }
   }
@@ -259,8 +227,8 @@ foreach ($g in $Games) {
     Log "Manifest : $acfPath"
 
     $ovr = Join-Path $SteamRoot "fake-steam-$($g.AppId).txt"
-    if ($exe) { WriteText $ovr (Join-Path $link $exe); Log "Exe lance : $exe" }
-    else { if (Test-Path $ovr) { Remove-Item $ovr -Force }; Log "Exe lance : choisi par le faux steam.exe" }
+    WriteText $ovr (Join-Path $link $exe)
+    Log "Exe lance : $exe"
     $installed += $g
   } catch {
     Log ("!! Echec : {0}" -f $_.Exception.Message)
