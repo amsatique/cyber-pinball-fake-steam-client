@@ -1,50 +1,71 @@
-# Pinball FX dans Cyber Pinball, sans Steam ni Epic
+# Jeux de Zen Studios dans Cyber Pinball, via un faux Steam
 
-[Cyber Pinball](https://github.com/gocode/cyberpinball) ne trouve Pinball FX que s'il est installé par
-Steam ou par Epic. `install.ps1` le fait trouver quand le jeu est simplement posé dans un dossier, en
-écrivant un manifest Epic qui pointe dessus.
+[Cyber Pinball](https://github.com/gocode/cyberpinball) trouve Pinball FX, Pinball FX Midnight et
+Pinball FX3 par Steam. Pinball FX Midnight ne passe même que par Steam. `install.ps1` crée un faux
+Steam minimal qui fait trouver et lancer ces jeux quand ils sont simplement posés dans un dossier.
 
 ## Utilisation
 
 1. Copier `install.ps1` et `.env.example` sur le PC, dans le même dossier.
-2. Renommer `.env.example` en `.env` et renseigner `PINBALLFX_DIR` : le dossier racine du jeu, celui
-   qui contient `PinballFX.exe` et le sous-dossier `PinballFX\`.
-3. Clic droit sur `install.ps1` > « Exécuter avec PowerShell ». Il se relance en administrateur.
-4. Vérifier le rapport (aussi enregistré sur le Bureau : `install-pinballfx-<NOMPC>.txt`), puis lancer
-   une table depuis Cyber Pinball.
+2. Renommer `.env.example` en `.env` et renseigner le dossier de chaque jeu présent :
 
-Relancer le script après avoir déplacé le jeu ou modifié `.env`.
+   | Clé | Jeu | Le dossier doit contenir |
+   |---|---|---|
+   | `PINBALLFX_DIR` | Pinball FX | `PinballFX.exe` |
+   | `PINBALLFX_MIDNIGHT_DIR` | Pinball FX Midnight | `PinballM\Binaries\Win64\PinballM-Win64-Shipping.exe` |
+   | `PINBALLFX3_DIR` | Pinball FX3 | `Pinball FX Classic.exe` (ou `Pinball FX3.exe`) et `data\steam` |
+
+   Chaque clé est optionnelle. `FAKE_STEAM_DIR` change le dossier du faux Steam, `C:\FakeSteam` par
+   défaut.
+3. Lancer `install.ps1` (clic droit > « Exécuter avec PowerShell »). Il ne demande pas les droits
+   administrateur.
+4. Faire les tests manuels qu'il affiche, puis lancer les tables depuis Cyber Pinball.
+
+Relancer le script après toute modification de `.env`. Un jeu dont la clé est vidée est retiré du
+faux Steam.
+
+**Retrait complet** : `.\install.ps1 -Uninstall`. Il supprime les jonctions, sans jamais toucher au
+contenu des jeux, puis les fichiers du faux Steam et les clés de registre.
 
 ## Ce que fait le script
 
-- Lit `.env` et trouve l'exécutable à la racine du dossier : `PinballFX.exe` en priorité. Pour imposer
-  un autre fichier, renseigner `PINBALLFX_EXE`, en chemin relatif au dossier du jeu.
-- Écrit `C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests\fake-pinballfx.item`, en JSON sans BOM :
-  ```json
-  { "DisplayName": "Pinball FX", "InstallLocation": "<PINBALLFX_DIR>", "LaunchExecutable": "PinballFX.exe" }
-  ```
-- Relit le manifest et vérifie que l'exécutable existe.
-- Signale tout autre manifest « Pinball FX » et toute trace de Steam dans le registre
-  (`HKCU\Software\Valve\Steam\SteamPath`).
+Dans `C:\FakeSteam` :
 
-## Pourquoi ça marche
+- **Pour chaque jeu** :
+  - une jonction `steamapps\common\<nom>` vers le dossier du jeu. C'est un lien : le jeu n'est ni
+    copié ni modifié ;
+  - un manifest `steamapps\appmanifest_<appid>.acf` avec `StateFlags = 4`, qui veut dire
+    « installé » ;
+  - un fichier `fake-steam-<appid>.txt` qui indique l'exe à lancer.
+- **Une seule fois** :
+  - `steamapps\libraryfolders.vdf`, qui déclare les jeux installés ;
+  - un faux `steam.exe`, compilé sur place. Il reçoit `-applaunch <appid> <args>`, lance l'exe du
+    jeu avec ces arguments, et note chaque appel dans `fake-steam.log`.
 
-D'après le code de Cyber Pinball, `packages/core/src/pinballfx.ts`, au commit `c604266` :
+Dans le registre, `HKCU\Software\Valve\Steam\SteamPath` et `SteamExe`.
 
-- **Détection** : Steam d'abord, puis Epic. Pour Epic, il retient le premier `*.item` dont
-  `DisplayName` vaut « Pinball FX » (sans tenir compte de la casse) et dont `InstallLocation` existe.
-- **Lancement Epic** : il lance directement
-  `<InstallLocation>\<LaunchExecutable> -Table <n> -GameMode Classic`, sans le lanceur Epic. Il
-  reconnaît ensuite le jeu à sa fenêtre « PinballFX ».
-- **Mode borne** : il écrit dans `<InstallLocation>\PinballFX\Mods\Cabinet` (`Settings.ini` et les
-  images de fronton `Table_<n>.png`).
+**Garde-fous** : le script s'arrête si le dossier contient un vrai `steam.exe`, ou si `SteamPath`
+pointe déjà ailleurs.
+
+| Jeu | appid | Commande lancée par Cyber Pinball | Fenêtre attendue |
+|---|---|---|---|
+| Pinball FX | 2328760 | `-applaunch 2328760 -Table <n> -GameMode Classic` | `PinballFX` |
+| Pinball FX Midnight | 2337640 | `-applaunch 2337640 -Table <n> -GameMode Classic` | `Pinball FX Midnight` / `Pinball M` |
+| Pinball FX3 | 442120 | `-applaunch 442120 [-class] -table_<fichier>` | `Pinball FX Classic` / `Pinball FX3` |
+
+Source : `packages/core/src/steam.ts`, `pinballfx.ts`, `pinballfx-midnight.ts` et `pinballfx3.ts`
+de Cyber Pinball, au commit `c604266`.
 
 ## Dépannage
 
-- **Cyber Pinball propose « Install Pinball FX »** : relire le rapport du script. Si un Steam est
-  présent dans le registre, Cyber Pinball l'essaie avant Epic.
-- **Tester sans Cyber Pinball** (Win+R) : `"<PINBALLFX_DIR>\PinballFX.exe" -Table 156 -GameMode Classic`.
-  Si ça ne marche pas à la main, ça ne marchera pas dans Cyber Pinball non plus.
-- **Le lanceur Epic est installé** : il peut voir `fake-pinballfx.item`, qu'il ne connaît pas. Le supprimer
-  à la main en cas de souci.
-- **Désinstaller** : supprimer `fake-pinballfx.item`.
+- **Rien ne se lance** : lire `C:\FakeSteam\fake-steam.log`.
+  - Pas de ligne `appel` : Cyber Pinball n'a pas trouvé le jeu. Relire la vérification affichée
+    par le script.
+  - Une ligne `lance` présente mais pas de fenêtre : c'est le jeu lui-même qui refuse de démarrer
+    sans le vrai client Steam.
+- **Pinball FX3** :
+  - le lancement direct d'une table demande que le mode borne ait été activé une fois dans le jeu ;
+  - si un dossier FX3 a été choisi à la main dans Cyber Pinball, il passe avant Steam. Faire
+    « Oublier ce dossier » pour utiliser le faux Steam.
+- **Ancienne version (manifest Epic)** : `install.ps1` supprime `fake-pinballfx.item` de
+  `C:\ProgramData\Epic\...\Manifests`. Il demande pour cela les droits administrateur, une seule fois.
