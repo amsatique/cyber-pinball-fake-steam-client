@@ -21,8 +21,10 @@ Steam minimal qui fait trouver et lancer ces jeux quand ils sont simplement pos�
    administrateur.
 4. Faire les tests manuels qu'il affiche, puis lancer les tables depuis Cyber Pinball.
 
-Relancer le script après toute modification de `.env`. Un jeu dont la clé est vidée est retiré du
-faux Steam.
+Relancer le script après toute modification de `.env`. Un jeu dont la clé est vidée, ou dont le
+dossier n'est pas valide (faute de frappe, fichier attendu absent), est retiré du faux Steam : seuls
+sa jonction et son manifest sont supprimés, jamais le contenu du jeu. Corriger `.env` et relancer
+le réinstalle. Si aucune clé n'est remplie, le script s'arrête sans rien modifier.
 
 **Retrait complet** : `.\install.ps1 -Uninstall`. Il supprime les jonctions, sans jamais toucher au
 contenu des jeux, puis les fichiers du faux Steam et les clés de registre.

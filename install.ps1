@@ -8,7 +8,7 @@
 #   - une jonction steamapps\common\<installdir> -> dossier du jeu (le jeu n'est ni copie ni modifie) ;
 #   - appmanifest_<appid>.acf, et fake-steam-<appid>.txt (exe a lancer) quand l'exe est connu ;
 # puis libraryfolders.vdf, un faux steam.exe (compile ici) et SteamPath / SteamExe dans HKCU.
-# Un jeu retire de .env est retire du faux Steam au lancement suivant.
+# Un jeu retire de .env, ou dont le dossier n'est pas valide, est retire du faux Steam (jamais son contenu).
 # Pas besoin des droits administrateur.
 # Usage   : powershell -ExecutionPolicy Bypass -File .\install.ps1
 # Retrait : powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
@@ -267,7 +267,7 @@ foreach ($g in $Games) {
   }
   Log ""
 }
-if (-not $installed) { Log "!! Aucun jeu installe : renseigner au moins un dossier dans $envFile"; Finish 1 }
+if (-not $installed) { Log "!! Aucun dossier renseigne n'est valide (voir les erreurs ci-dessus) : corriger $envFile"; Finish 1 }
 
 # 2. Faux Steam : libraryfolders.vdf, registre HKCU, steam.exe
 Log "--- Faux Steam ---"
